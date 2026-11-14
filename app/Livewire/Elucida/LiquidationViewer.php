@@ -28,11 +28,15 @@ class LiquidationViewer extends Component
     public $item_category, $item_quantity, $item_particulars, $item_date, $item_payee, $item_or, $item_amount;
     public $new_receipt_image, $existing_receipt_path;
 
+    // Receipt Viewer State
+    public $showReceiptModal = false;
+    public $viewingReceiptPath = null;
+    public $viewingReceiptParticulars = '';
+
     public function mount(ElucidaTransaction $transaction)
     {
         $this->transaction = $transaction;
 
-        // Security check: Must be authorized for the parent ledger
         $user = auth()->user();
         $ledger = $transaction->ledger;
         $isAuthorized = $user && ($ledger->user_id === $user->id || in_array($user->role?->role_name, ['administrator', 'director']));
@@ -40,8 +44,26 @@ class LiquidationViewer extends Component
         if (!$isAuthorized) { abort(403, 'Unauthorized access to this liquidation record.'); }
     }
 
-    // --- LIQUIDATION PARENT CRUD ---
+    // --- CORE SYNC ENGINE ---
+    private function syncTransactionAmount()
+    {
+        $total = ElucidaLiquidationItem::whereHas('liquidation', function($q) {
+            $q->where('transaction_id', $this->transaction->id);
+        })->sum('amount');
 
+        $this->transaction->update(['amount' => $total]);
+        $this->transaction->refresh();
+    }
+
+    // --- RECEIPT VIEWER ---
+    public function viewReceipt($path, $particulars)
+    {
+        $this->viewingReceiptPath = $path;
+        $this->viewingReceiptParticulars = $particulars;
+        $this->showReceiptModal = true;
+    }
+
+    // --- LIQUIDATION PARENT CRUD ---
     public function editLiquidation($id)
     {
         $liq = ElucidaLiquidation::findOrFail($id);
@@ -79,11 +101,11 @@ class LiquidationViewer extends Component
     public function deleteLiquidation($id)
     {
         ElucidaLiquidation::findOrFail($id)->delete();
+        $this->syncTransactionAmount();
         session()->flash('success', 'Liquidation report and all attached items deleted.');
     }
 
     // --- LIQUIDATION ITEMS CRUD ---
-
     public function editItem($id)
     {
         $item = ElucidaLiquidationItem::findOrFail($id);
@@ -128,6 +150,8 @@ class LiquidationViewer extends Component
             'receipt_image_path' => $imagePath,
         ]);
 
+        $this->syncTransactionAmount();
+
         $this->showItemModal = false;
         session()->flash('success', 'Itemized receipt updated successfully.');
     }
@@ -135,16 +159,14 @@ class LiquidationViewer extends Component
     public function deleteItem($id)
     {
         ElucidaLiquidationItem::findOrFail($id)->delete();
+        $this->syncTransactionAmount();
         session()->flash('success', 'Itemized disbursement removed from the report.');
     }
 
     public function render()
     {
-        // Load liquidations manually to prevent morph class bugs
         $liquidations = ElucidaLiquidation::where('transaction_id', $this->transaction->id)->orderBy('created_at', 'desc')->get();
         $liquidationIds = $liquidations->pluck('id');
-
-        // Load items mapped to their parent liquidation
         $allItems = ElucidaLiquidationItem::whereIn('liquidation_id', $liquidationIds)->get()->groupBy('liquidation_id');
 
         return view('livewire.elucida.liquidation-viewer', compact('liquidations', 'allItems'));

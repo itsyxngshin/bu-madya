@@ -111,7 +111,7 @@ class LiquidationManager extends Component
         // Map the items to their strict database columns
         foreach ($this->items as $item) {
             $imagePath = null;
-            
+
             if (!empty($item['receipt_image_path'])) {
                 if (is_string($item['receipt_image_path'])) {
                     $imagePath = $item['receipt_image_path'];
@@ -133,8 +133,17 @@ class LiquidationManager extends Component
             ]);
         }
 
+        $transaction = ElucidaTransaction::find($this->selectedTransactionId);
+        if ($transaction) {
+            $liquidatedTotal = \App\Models\ElucidaLiquidationItem::whereHas('liquidation', function($q) use ($transaction->id) {
+                $q->where('transaction_id', $transaction->id);
+            })->sum('amount');
+
+            $transaction->update(['amount' => $liquidatedTotal]);
+        }
+
         session()->flash('success', 'Liquidation Report securely established in the ledger.');
-        return redirect()->route('elucida.roster'); 
+        return redirect()->route('elucida.roster');
     }
 
     public function render()

@@ -54,9 +54,9 @@
                             <div class="group bg-gray-50 border border-gray-100 rounded-2xl p-4 flex flex-col sm:flex-row justify-between sm:items-center gap-4 transition hover:border-gray-200">
                                 <div class="flex items-center gap-4">
                                     @if($item->receipt_image_path)
-                                        <a href="{{ asset('storage/' . $item->receipt_image_path) }}" target="_blank" class="w-12 h-12 rounded-xl bg-white border border-gray-200 overflow-hidden flex items-center justify-center shrink-0 shadow-sm p-1 hover:border-red-400 transition">
+                                        <button wire:click="viewReceipt('{{ $item->receipt_image_path }}', '{{ addslashes($item->particulars) }}')" class="w-12 h-12 rounded-xl bg-white border border-gray-200 overflow-hidden flex items-center justify-center shrink-0 shadow-sm p-1 hover:border-red-400 hover:shadow-md transition focus:outline-none">
                                             <img src="{{ asset('storage/' . $item->receipt_image_path) }}" class="object-cover w-full h-full rounded-lg">
-                                        </a>
+                                        </button>
                                     @else
                                         <div class="w-12 h-12 rounded-xl bg-white border border-dashed border-gray-300 flex items-center justify-center text-[8px] font-bold uppercase text-gray-400 text-center shrink-0">No Img</div>
                                     @endif
@@ -161,6 +161,32 @@
                     <button type="submit" class="flex-1 bg-gray-900 text-white font-bold py-2.5 rounded-xl text-sm hover:bg-red-600 transition">Save Updates</button>
                 </div>
             </form>
+        </div>
+    @endif
+
+    {{-- MODAL: RECEIPT LIGHTBOX VIEWER --}}
+    @if($showReceiptModal)
+        <div class="fixed inset-0 z-[150] flex items-center justify-center p-4">
+            <div class="fixed inset-0 bg-gray-900/90 backdrop-blur-sm" wire:click="$set('showReceiptModal', false)"></div>
+            <div class="relative w-full max-w-2xl z-10 flex flex-col items-center animate-fade-in-up">
+
+                {{-- Close Button --}}
+                <div class="w-full flex justify-between items-center mb-4">
+                    <h3 class="text-white font-black tracking-widest uppercase text-sm bg-black/50 px-4 py-2 rounded-xl backdrop-blur-md border border-white/10">{{ $viewingReceiptParticulars }}</h3>
+                    <button wire:click="$set('showReceiptModal', false)" class="bg-white/10 hover:bg-red-500 text-white p-2 rounded-xl transition border border-white/20 backdrop-blur-md">
+                        <svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12"></path></svg>
+                    </button>
+                </div>
+
+                {{-- Image Container --}}
+                <div class="bg-gray-100 p-2 rounded-3xl w-full shadow-2xl">
+                    <img src="{{ asset('storage/' . $viewingReceiptPath) }}" class="w-full h-auto max-h-[75vh] object-contain rounded-2xl">
+                </div>
+
+                <a href="{{ asset('storage/' . $viewingReceiptPath) }}" target="_blank" class="mt-4 text-xs font-bold text-gray-400 hover:text-white uppercase tracking-widest transition">
+                    Open original file →
+                </a>
+            </div>
         </div>
     @endif
 </div>
